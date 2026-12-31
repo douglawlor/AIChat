@@ -433,6 +433,28 @@ def test_retargeted_workspace_blocks_turn_before_any_rpc(tmp_path, monkeypatch):
         real._verify_turn_route(params)
 
 
+def test_sending_after_the_folder_goes_names_it_in_words_that_fit_a_send(tmp_path, monkeypatch):
+    # The same reason reaches a send in a chat already open, so it mustn't
+    # say the chat won't open or that its permissions were being changed.
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_policy import CodexPolicy
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    folder = tmp_path / 'project'; folder.mkdir()
+    policy = CodexPolicy.choose(str(folder), 'workspace-write')
+    real, original, params = runtime_connection()
+    proof = replace(original, cwd=policy.workspace_root, policy=policy)
+    real._accept_owned_thread(proof)
+    params.update(cwd=proof.cwd, sandboxPolicy=policy.turn_policy())
+    folder.rmdir()
+    monkeypatch.setattr(real, 'request', lambda *args: pytest.fail('A missing folder must fail before RPC'))
+    with pytest.raises(CodexTurnRejected) as refused:
+        real._verify_turn_route(params)
+    assert refused.value.code == 'folder_missing'
+    said = safe_reason(refused.value)
+    assert said.endswith(policy.workspace_root)
+    assert 'open' not in said.lower() and 'permissions' not in said.lower()
+
+
 
 def test_sound_counts_reach_the_turn_snapshot():
     # Sounds (#250) read these counts from the snapshot; both default to 0, so
