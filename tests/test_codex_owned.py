@@ -134,6 +134,21 @@ def test_resume_never_overwrites_unfinished_or_uncertain_native_turn(status, lat
     assert not any(method == 'thread/resume' for method, _ in connection.calls)
 
 
+def test_resume_of_a_chat_whose_folder_is_gone_says_so_before_rpc(tmp_path):
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    folder = tmp_path / 'Project'; folder.mkdir()
+    record = OwnSession('owned', 'Owned', str(folder), provider='codex', provider_options={
+        'sandbox': 'workspace-write', 'workspace_root': str(folder.resolve())})
+    folder.rmdir()
+    connection = Connection(response('owned'))
+    with pytest.raises(CodexTurnRejected) as refused:
+        CodexOwnedThreads(connection).resume(record)
+    assert refused.value.code == 'folder_missing'
+    assert str(folder) in safe_reason(refused.value)
+    assert connection.calls == []
+
+
 @pytest.mark.parametrize('record', [
     SessionInfo('external', 'codex:source', 'Source', '/workspace', 'source', provider='codex'),
     OwnSession('owned', 'Claude', '/workspace'),

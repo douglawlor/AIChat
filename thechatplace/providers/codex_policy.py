@@ -1,4 +1,5 @@
 """Verified filesystem/approval choices for owned Codex runtimes (#184)."""
+import os
 from dataclasses import dataclass
 
 from .. import platform_paths
@@ -82,4 +83,13 @@ class CodexPolicy:
                     return
             except (ValueError, OSError):
                 pass
+            # Still refused either way. Only a folder that isn't there at all
+            # is named, so a renamed project says so; one that now resolves
+            # elsewhere (a link swapped in) stays the plain refusal.
+            missing = next((p for p in (cwd, *self.extra_roots)
+                            if isinstance(p, str) and p and not os.path.lexists(p)), None)
+            if missing:
+                error = CodexTurnRejected('folder_missing')
+                error.missing_folder = missing
+                raise error
             raise CodexRpcError('Codex writable workspace could not be verified')

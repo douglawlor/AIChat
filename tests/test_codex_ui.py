@@ -569,6 +569,27 @@ def test_preparing_is_reserved_once_and_cleared_after_failure():
     assert 'Automatic resume is disabled' in w.said[-1]
 
 
+def test_opening_a_chat_whose_folder_is_gone_says_which_folder(tmp_path, monkeypatch):
+    """Not "Automatic resume is disabled while its turn status is
+    uncertain": the chat is fine, its folder was renamed or deleted."""
+    import thechatplace.ui.codex_chats as module
+    from thechatplace import platform_paths
+    from thechatplace.providers.codex_owned import CodexOwnedThreads
+    monkeypatch.setattr(platform_paths, 'codex_diagnostic_path', lambda: tmp_path / 'codex-errors.log')
+    folder = tmp_path / 'Project'; folder.mkdir()
+    w = Window()
+    w.record = OwnSession('owned', 'My chat', str(folder), provider='codex', provider_options={
+        'sandbox': 'workspace-write', 'workspace_root': str(folder.resolve())})
+    folder.rmdir()
+    w.sessions = SimpleNamespace(owned_action=lambda action, record: CodexOwnedThreads(None).resume(record))
+    monkeypatch.setattr(module.wx, 'CallAfter', lambda f, *a: f(*a))
+    w._pool = SimpleNamespace(submit=lambda f: f())
+    w._codex_work = lambda action, done: CodexChats._codex_work(w, action, done)
+    w._prepare_runtime_chat(w._open)
+    assert 'Automatic resume is disabled' not in w.said[-1]
+    assert 'no longer exists' in w.said[-1] and str(folder) in w.said[-1]
+
+
 def test_closing_ui_discards_worker_result(monkeypatch):
     import thechatplace.ui.codex_chats as module
     w = Window()

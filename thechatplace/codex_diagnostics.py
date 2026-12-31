@@ -56,6 +56,10 @@ def safe_reason(error):
             folder = getattr(error, 'rules_folder', '')
             if isinstance(folder, str) and len(folder) <= 32768 and not any(ord(c) < 32 for c in folder):
                 text += ' Rules folder: ' + folder
+        if type(error) is CodexTurnRejected and error.code == 'folder_missing':
+            folder = getattr(error, 'missing_folder', '')
+            if isinstance(folder, str) and len(folder) <= 32768 and not any(ord(c) < 32 for c in folder):
+                text += ' ' + folder
         return text
     return ''
 

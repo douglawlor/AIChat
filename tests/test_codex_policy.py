@@ -111,12 +111,47 @@ def test_implicit_cwd_native_policy_is_verified(tmp_path):
 
 
 def test_removed_workspace_cannot_retain_write_permission(tmp_path):
+    # Still refused, but said: a renamed or deleted project folder used to
+    # read as "turn status is uncertain", which sent people the wrong way.
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
     folder = tmp_path / 'workspace'
     folder.mkdir()
     policy = CodexPolicy.choose(str(folder), 'workspace-write')
     folder.rmdir()
-    with pytest.raises(CodexRpcError, match='workspace could not be verified'):
+    with pytest.raises(CodexTurnRejected) as refused:
         policy.verify_workspace(str(folder))
+    assert refused.value.code == 'folder_missing'
+    assert refused.value.missing_folder == str(folder)
+    said = safe_reason(refused.value)
+    assert 'no longer exists' in said and said.endswith(str(folder))
+
+
+def test_removed_additional_folder_names_that_folder(tmp_path):
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    project = tmp_path / 'project'; project.mkdir()
+    extra = tmp_path / 'extra'; extra.mkdir()
+    policy = CodexPolicy.choose(str(project), 'workspace-write', extra_roots=[str(extra)])
+    extra.rmdir()
+    with pytest.raises(CodexTurnRejected) as refused:
+        policy.verify_workspace(str(project))
+    assert refused.value.code == 'folder_missing'
+    assert safe_reason(refused.value).endswith(str(extra.resolve()))
+
+
+def test_a_folder_that_now_resolves_elsewhere_keeps_the_generic_refusal(tmp_path, monkeypatch):
+    # Not missing: the saved grant names another folder than this one is now
+    # (a junction or link swapped in), which stays the plain refusal.
+    from thechatplace import platform_paths
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    folder = tmp_path / 'workspace'; folder.mkdir()
+    other = tmp_path / 'other'; other.mkdir()
+    policy = CodexPolicy.choose(str(folder), 'workspace-write')
+    monkeypatch.setattr(platform_paths, 'codex_workspace_root', lambda cwd: str(other))
+    with pytest.raises(CodexRpcError, match='workspace could not be verified') as refused:
+        policy.verify_workspace(str(folder))
+    assert type(refused.value) is not CodexTurnRejected
 
 
 def test_home_and_its_parents_cannot_be_write_scopes(tmp_path, monkeypatch):

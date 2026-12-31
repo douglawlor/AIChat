@@ -170,6 +170,10 @@ class CodexTurnRejected(CodexRpcError):
         'provider': 'Codex turns require the built-in OpenAI provider',
         'command_rules': 'The Chat Place could not check Codex saved command rules. No new turn was sent.',
         'project_rules': 'This folder supplies Codex saved command rules. Choose a folder without project rules, or move those rules out of the project before trying again. No new turn was sent.',
+        # A renamed or deleted project folder: the chat is fine, but its
+        # write grant belongs to that exact folder, so it can't move on its
+        # own. Said, with the folder, rather than "turn status is uncertain".
+        'folder_missing': "This chat's folder no longer exists, so it can't be opened here: Codex may change files in that folder only. If the folder was renamed or moved, put it back where it was, then open the chat again. No message was sent. Missing folder:",
         'mcp_tools': 'Codex external tools could not be verified against this chat\'s selection. No new turn was sent.',
         'mcp_server_removed': 'A connected tool this chat uses is no longer in your Codex configuration. No new turn was sent. Tools, Connected Tools lists it and can make a copy of this chat without it, or you can add it back to Codex\'s config.toml.',
         'input_unavailable': 'An attached image or skill is no longer available. No message was sent. Check the attachments and try again.',
