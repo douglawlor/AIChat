@@ -243,6 +243,22 @@ def _isolated_codex_diagnostics(monkeypatch, tmp_path):
     monkeypatch.setattr(codex_runtime, 'CodexReviewStore', lambda: CodexReviewStore(tmp_path / 'permissions'))
 
 
+#: The made-up project folder the Codex tests use throughout, which no
+#: computer has. It's compared with the stand-in Codex's answers, so it stays.
+MADE_UP_FOLDERS = frozenset({'/workspace'})
+
+
+@pytest.fixture(autouse=True)
+def _made_up_codex_folders_exist(monkeypatch):
+    """A Codex chat whose folder is missing is refused before Codex is asked
+    (missing_folder.py). The tests of everything else name a folder that was
+    never there: that one name counts as present, and every other folder is
+    checked for real. tests/test_missing_folder.py deletes real folders."""
+    from thechatplace.providers import codex_policy
+    real = codex_policy.folder_exists
+    monkeypatch.setattr(codex_policy, 'folder_exists', lambda folder: folder in MADE_UP_FOLDERS or real(folder))
+
+
 @pytest.fixture(autouse=True)
 def _isolated_kept_history(monkeypatch, tmp_path):
     from thechatplace import platform_paths, history_keeper

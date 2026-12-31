@@ -77,7 +77,11 @@ class CodexPolicy:
             return False
 
     def verify_workspace(self, cwd):
-        if self.sandbox == 'workspace-write':
+        if self.sandbox != 'workspace-write':
+            # Nothing granted to check, but a read-only chat still works in
+            # its folder: a missing one is said, as for one that can write.
+            refuse_missing_folders((cwd, *self.extra_roots))
+        else:
             try:
                 if (platform_paths.codex_workspace_root(cwd) == self.workspace_root and
                         all(platform_paths.codex_workspace_root(p) == p for p in self.extra_roots)):
@@ -88,12 +92,18 @@ class CodexPolicy:
             raise CodexRpcError('Codex writable workspace could not be verified')
 
 
+def folder_exists(folder):
+    """Whether anything is at ``folder``: a link counts, even a broken one,
+    as that's a folder changed, not a missing one."""
+    return os.path.lexists(folder)
+
+
 def refuse_missing_folders(folders):
     """Refuse, naming it, when a folder a chat's grant names isn't there at
     all: a renamed or deleted project used to read as "turn status is
     uncertain". Only a missing folder is named; one that now resolves
     elsewhere (a link swapped in) is left to the caller's plain refusal."""
-    missing = next((p for p in folders if isinstance(p, str) and p and not os.path.lexists(p)), None)
+    missing = next((p for p in folders if isinstance(p, str) and p and not folder_exists(p)), None)
     if missing:
         error = CodexTurnRejected('folder_missing')
         error.missing_folder = missing

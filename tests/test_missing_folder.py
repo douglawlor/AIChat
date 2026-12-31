@@ -57,12 +57,15 @@ def codex_record(folder, sandbox):
     return OwnSession('owned', 'Owned', str(folder), provider='codex', provider_options=options)
 
 
-def test_a_codex_chat_that_can_change_files_is_refused_before_codex_is_asked(tmp_path):
+@pytest.mark.parametrize('sandbox', ['workspace-write', 'read-only'])
+def test_a_codex_chat_is_refused_before_codex_is_asked(tmp_path, sandbox):
+    # Read-only too: Codex works in that folder, so nothing useful can run
+    # there, and asking first gave Codex's own, less helpful, words.
     from thechatplace.codex_diagnostics import safe_reason
     from thechatplace.providers.codex_owned import CodexOwnedThreads
     from thechatplace.providers.codex_rpc import CodexTurnRejected
     folder = tmp_path / 'Project'; folder.mkdir()
-    record = codex_record(folder, 'workspace-write')
+    record = codex_record(folder, sandbox)
     folder.rmdir()
     class Untouched:
         provider_id = 'codex'
@@ -74,22 +77,18 @@ def test_a_codex_chat_that_can_change_files_is_refused_before_codex_is_asked(tmp
     said_right(str(refused.value), folder)
 
 
-def test_a_read_only_codex_chat_that_fails_to_reopen_names_its_missing_folder(tmp_path):
-    # Codex is still asked (it may manage without the folder), but when the
-    # reopen fails and the folder is gone, that's what's said, not "turn
-    # status is uncertain".
+def test_a_read_only_codex_send_after_the_folder_goes_names_it(tmp_path, monkeypatch):
+    # The chat was open when the folder went: the send is refused, before
+    # Codex is asked, as one that can change files is.
+    from types import SimpleNamespace
     from thechatplace.codex_diagnostics import safe_reason
-    from thechatplace.providers.codex_owned import CodexOwnedThreads
-    from thechatplace.providers.codex_rpc import CodexRpcError, CodexTurnRejected
-    folder = tmp_path / 'Project'; folder.mkdir()
-    record = codex_record(folder, 'read-only')
+    from thechatplace.providers.codex_policy import CodexPolicy
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    folder = tmp_path / 'project'; folder.mkdir()
+    proof = SimpleNamespace(cwd=str(folder), policy=CodexPolicy())
     folder.rmdir()
-    class Failing:
-        provider_id = 'codex'
-        def request(self, *args):
-            raise CodexRpcError('Codex request failed')
     with pytest.raises(CodexTurnRejected) as refused:
-        CodexOwnedThreads(Failing()).resume(record)
+        proof.policy.verify_workspace(proof.cwd)
     said_right(safe_reason(refused.value), folder)
 
 
