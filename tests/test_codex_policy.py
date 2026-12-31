@@ -125,6 +125,10 @@ def test_removed_workspace_cannot_retain_write_permission(tmp_path):
     assert refused.value.missing_folder == str(folder)
     said = safe_reason(refused.value)
     assert 'no longer exists' in said and said.endswith(str(folder))
+    # A queued message that sends on its own says str(error): that names the
+    # folder too. The reason alone (bug reports) has no label left hanging.
+    assert str(refused.value) == said
+    assert CodexTurnRejected.REASONS['folder_missing'].endswith('No message was sent.')
 
 
 def test_removed_additional_folder_names_that_folder(tmp_path):

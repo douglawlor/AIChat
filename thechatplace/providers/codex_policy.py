@@ -96,4 +96,7 @@ def refuse_missing_folders(folders):
     if missing:
         error = CodexTurnRejected('folder_missing')
         error.missing_folder = missing
+        # Its own text names the folder too: a queued message that sends on
+        # its own says str(error), not safe_reason's wording.
+        error.args = (f'{error} Missing folder: {missing}',)
         raise error

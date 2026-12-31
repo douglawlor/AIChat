@@ -174,7 +174,7 @@ class CodexTurnRejected(CodexRpcError):
         # write grant belongs to that exact folder, so it can't move on its
         # own. Said, with the folder, rather than "turn status is uncertain".
         # Opening, sending and permission changes all reach it, so it names none of them.
-        'folder_missing': "A folder this chat works in no longer exists, and Codex may change files only in the exact folders the chat was given. If the folder was renamed or moved, put it back where it was, then try again. No message was sent. Missing folder:",
+        'folder_missing': "A folder this chat works in no longer exists, and Codex may change files only in the exact folders the chat was given. If the folder was renamed or moved, put it back where it was, then try again. No message was sent.",
         'mcp_tools': 'Codex external tools could not be verified against this chat\'s selection. No new turn was sent.',
         'mcp_server_removed': 'A connected tool this chat uses is no longer in your Codex configuration. No new turn was sent. Tools, Connected Tools lists it and can make a copy of this chat without it, or you can add it back to Codex\'s config.toml.',
         'input_unavailable': 'An attached image or skill is no longer available. No message was sent. Check the attachments and try again.',
