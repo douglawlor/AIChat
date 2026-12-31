@@ -83,13 +83,17 @@ class CodexPolicy:
                     return
             except (ValueError, OSError):
                 pass
-            # Still refused either way. Only a folder that isn't there at all
-            # is named, so a renamed project says so; one that now resolves
-            # elsewhere (a link swapped in) stays the plain refusal.
-            missing = next((p for p in (cwd, *self.extra_roots)
-                            if isinstance(p, str) and p and not os.path.lexists(p)), None)
-            if missing:
-                error = CodexTurnRejected('folder_missing')
-                error.missing_folder = missing
-                raise error
+            refuse_missing_folders((cwd, *self.extra_roots))
             raise CodexRpcError('Codex writable workspace could not be verified')
+
+
+def refuse_missing_folders(folders):
+    """Refuse, naming it, when a folder a chat's grant names isn't there at
+    all: a renamed or deleted project used to read as "turn status is
+    uncertain". Only a missing folder is named; one that now resolves
+    elsewhere (a link swapped in) is left to the caller's plain refusal."""
+    missing = next((p for p in folders if isinstance(p, str) and p and not os.path.lexists(p)), None)
+    if missing:
+        error = CodexTurnRejected('folder_missing')
+        error.missing_folder = missing
+        raise error

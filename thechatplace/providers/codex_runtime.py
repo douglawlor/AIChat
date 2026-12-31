@@ -6,7 +6,7 @@ import threading
 from .codex_connection import ManagedCodexConnection
 from .codex_execution import CodexExecutionConnection, CodexTurnExecutor
 from .codex_owned import CodexOwnedThreads
-from .codex_policy import CodexPolicy
+from .codex_policy import CodexPolicy, refuse_missing_folders
 from .codex_rpc import (CodexMessageTooLong, MAX_MESSAGE_CHARS, CodexNotSent, CodexRpcError, CodexTurnRejected, CodexConnectionFailure, CodexApprovalNotSent,
                         CodexRememberedApprovalError, CodexSteerRefused, CodexRuntimeProblem, STOP_TO_RECONNECT)
 from .codex_permissions import CodexPermissionStore, CodexReviewStore, candidate, matches
@@ -393,6 +393,9 @@ class CodexChatRuntime:
         if not isinstance(record, OwnSession) or record.provider != self.provider_id or record.started is not True:
             raise CodexRpcError('Only owned Codex chats can change permissions')
         roots = record.provider_options.get('extra_roots', ()) if extra_roots is _KEEP else extra_roots
+        saved_roots = record.provider_options.get('extra_roots', ())
+        refuse_missing_folders(((record.cwd,) if sandbox == 'workspace-write' else ())
+                               + tuple(r for r in roots if r in saved_roots))
         for root in roots:
             if root in record.provider_options.get('extra_roots', ()) and platform_paths.codex_workspace_root(root) != root:
                 raise CodexRpcError('A saved additional folder moved; remove it before choosing a new grant')

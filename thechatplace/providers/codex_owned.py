@@ -13,7 +13,7 @@ from .codex_rpc import (check_startable, verify_codex_rule_layers, codex_tool_ov
                         is_chatgpt_account, CodexRpcError, CodexTurnRejected,
                         ReadOnlyCodexConnection, thread_list_pages)
 from .codex_models import read_models
-from .codex_policy import CodexPolicy
+from .codex_policy import CodexPolicy, refuse_missing_folders
 from .codex_billing import account_matches, config_matches, route_config, is_api
 
 CHATGPT_BASE_URL = "https://chatgpt.com/backend-api/"
@@ -412,6 +412,10 @@ class CodexOwnedThreads:
         from .codex_tools import server_names
         server_names(options.get('mcp_servers', ()))
         roots = options.get('extra_roots', ())
+        if isinstance(roots, (list, tuple)) and len(roots) <= 32:
+            # Before the checks below, which can't say which folder is gone.
+            writable = (record.cwd,) if options.get('sandbox', 'read-only') == 'workspace-write' else ()
+            refuse_missing_folders((*writable, *roots))
         if (not isinstance(roots, (list, tuple)) or len(roots) > 32 or
                 any(platform_paths.codex_workspace_root(p) != p for p in roots)):
             raise ValueError('Saved additional folders could not be verified')

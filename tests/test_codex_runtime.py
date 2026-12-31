@@ -533,6 +533,24 @@ def policy_runtime(tmp_path, model=None):
     return service, connection, record
 
 
+def test_permission_change_with_a_saved_folder_gone_names_the_folder(tmp_path):
+    from dataclasses import replace
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    project = tmp_path / 'project'; project.mkdir()
+    extra = tmp_path / 'extra'; extra.mkdir()
+    service, connection, record = policy_runtime(project)
+    try:
+        record = replace(record, provider_options=dict(record.provider_options, extra_roots=[str(extra.resolve())]))
+        extra.rmdir()
+        with pytest.raises(CodexTurnRejected) as refused:
+            service.prepare_policy(record, 'workspace-write', 'on-request')
+        assert refused.value.code == 'folder_missing'
+        assert safe_reason(refused.value).endswith(str(extra.resolve()))
+    finally:
+        service.close()
+
+
 def test_permission_change_blocks_sends_until_saved_and_verified(tmp_path):
     service, connection, record = policy_runtime(tmp_path)
     try:

@@ -149,6 +149,27 @@ def test_resume_of_a_chat_whose_folder_is_gone_says_so_before_rpc(tmp_path):
     assert connection.calls == []
 
 
+@pytest.mark.parametrize('sandbox', ['workspace-write', 'read-only'])
+def test_resume_of_a_chat_whose_additional_folder_is_gone_names_it(tmp_path, sandbox):
+    # The saved additional folders are checked first, before the grant: a
+    # missing one said "turn status is uncertain" there too.
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    folder = tmp_path / 'Project'; folder.mkdir()
+    extra = tmp_path / 'Extra'; extra.mkdir()
+    options = {'sandbox': sandbox, 'extra_roots': [str(extra.resolve())]}
+    if sandbox == 'workspace-write':
+        options['workspace_root'] = str(folder.resolve())
+    record = OwnSession('owned', 'Owned', str(folder), provider='codex', provider_options=options)
+    extra.rmdir()
+    connection = Connection(response('owned'))
+    with pytest.raises(CodexTurnRejected) as refused:
+        CodexOwnedThreads(connection).resume(record)
+    assert refused.value.code == 'folder_missing'
+    assert safe_reason(refused.value).endswith(str(extra.resolve()))
+    assert connection.calls == []
+
+
 @pytest.mark.parametrize('record', [
     SessionInfo('external', 'codex:source', 'Source', '/workspace', 'source', provider='codex'),
     OwnSession('owned', 'Claude', '/workspace'),
