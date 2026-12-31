@@ -587,7 +587,7 @@ def test_opening_a_chat_whose_folder_is_gone_says_which_folder(tmp_path, monkeyp
     w._codex_work = lambda action, done: CodexChats._codex_work(w, action, done)
     w._prepare_runtime_chat(w._open)
     assert 'Automatic resume is disabled' not in w.said[-1]
-    assert 'no longer exists' in w.said[-1] and str(folder) in w.said[-1]
+    assert "doesn't exist any more" in w.said[-1] and str(folder) in w.said[-1]
 
 
 def test_closing_ui_discards_worker_result(monkeypatch):

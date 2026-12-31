@@ -485,9 +485,10 @@ def _paged_connection(pages_by_archived, fail_on=None):
     return Paged(response('owned'))
 
 
-def test_a_chat_on_a_later_page_is_not_gone():
+def test_a_chat_on_a_later_page_is_not_gone(tmp_path):
+    # A real folder: a missing one would be named instead (missing_folder.py).
     connection = _paged_connection({False: [(['a'], '1'), (['owned'], None)], True: [([], None)]})
-    record = OwnSession('owned', 'Owned', '/workspace', provider='codex')
+    record = OwnSession('owned', 'Owned', str(tmp_path), provider='codex')
     with pytest.raises(CodexRpcError) as refused:
         CodexOwnedThreads(connection).resume(record)
     assert type(refused.value) is CodexRpcError
@@ -497,15 +498,15 @@ def test_a_chat_on_a_later_page_is_not_gone():
     ({False: [(['a'], '1'), (['b'], '1')], True: [([], None)]}, None),        # repeated cursor
     ({False: [(['a'], '1'), (['b'], None)], True: [([], None)]}, (False, 1)),  # page 2 fails
 ])
-def test_an_unreadable_list_never_says_gone(pages, fail_on):
+def test_an_unreadable_list_never_says_gone(pages, fail_on, tmp_path):
     connection = _paged_connection(pages, fail_on)
-    record = OwnSession('owned', 'Owned', '/workspace', provider='codex')
+    record = OwnSession('owned', 'Owned', str(tmp_path), provider='codex')
     with pytest.raises(CodexRpcError) as refused:
         CodexOwnedThreads(connection).resume(record)
     assert type(refused.value) is CodexRpcError and str(refused.value) == 'Codex request failed'
 
 
-def test_resume_read_failure_for_a_listed_chat_stays_uncertain():
+def test_resume_read_failure_for_a_listed_chat_stays_uncertain(tmp_path):
     """A chat Codex still lists (here only as archived) may just have hit a
     transient read failure: never call it gone."""
     class ListedConnection(Connection):
@@ -519,7 +520,7 @@ def test_resume_read_failure_for_a_listed_chat_stays_uncertain():
                         'nextCursor': None}
             return super().request(method, params)
     connection = ListedConnection(response('owned'))
-    record = OwnSession('owned', 'Owned', '/workspace', provider='codex')
+    record = OwnSession('owned', 'Owned', str(tmp_path), provider='codex')
     with pytest.raises(CodexRpcError) as refused:
         CodexOwnedThreads(connection).resume(record)
     assert type(refused.value) is CodexRpcError

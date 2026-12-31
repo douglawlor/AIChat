@@ -414,6 +414,8 @@ class CodexOwnedThreads:
         roots = options.get('extra_roots', ())
         if isinstance(roots, (list, tuple)) and len(roots) <= 32:
             # Before the checks below, which can't say which folder is gone.
+            # A read-only chat's own folder isn't refused here: Codex may
+            # manage without it, and resume() names it if Codex doesn't.
             writable = (record.cwd,) if options.get('sandbox', 'read-only') == 'workspace-write' else ()
             refuse_missing_folders((*writable, *roots))
         if (not isinstance(roots, (list, tuple)) or len(roots) > 32 or
@@ -436,10 +438,18 @@ class CodexOwnedThreads:
                 or (record.billing == 'api') != is_api(self.connection)):
             raise ValueError('Codex billing route does not match this backend')
         options = self._saved_options(record)
-        return self._create("thread/resume", record.cwd, record.title,
-                            native_id=record.cli_session_id, model=options.get("model"), effort=options.get("effort"),
-                            sandbox=options.get('sandbox', 'read-only'),
-                            approval_policy=options.get('approval_policy', 'on-request'),
-                            approvals_reviewer=options.get('approvals_reviewer', 'user'),
-                            mcp_servers=options.get('mcp_servers', ()), collaboration=options.get('collaboration'),
-                            instructions=options.get('instructions'), extra_roots=options.get('extra_roots', ()), apps=options.get('apps', ()))
+        try:
+            return self._create("thread/resume", record.cwd, record.title,
+                                native_id=record.cli_session_id, model=options.get("model"), effort=options.get("effort"),
+                                sandbox=options.get('sandbox', 'read-only'),
+                                approval_policy=options.get('approval_policy', 'on-request'),
+                                approvals_reviewer=options.get('approvals_reviewer', 'user'),
+                                mcp_servers=options.get('mcp_servers', ()), collaboration=options.get('collaboration'),
+                                instructions=options.get('instructions'), extra_roots=options.get('extra_roots', ()), apps=options.get('apps', ()))
+        except CodexRpcError as error:
+            # A read-only chat's folder isn't refused beforehand (_saved_options),
+            # so a failure with nothing better to say names a missing one.
+            from ..codex_diagnostics import safe_reason
+            if not safe_reason(error):
+                refuse_missing_folders((record.cwd,))
+            raise

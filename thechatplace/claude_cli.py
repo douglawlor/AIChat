@@ -3102,7 +3102,8 @@ class TurnRunner:
         final: Optional[TurnEvent] = None
         try:
             if not os.path.isdir(self.cwd):
-                raise FileNotFoundError(f"The folder {self.cwd} doesn't exist.")
+                from .missing_folder import missing_folder_text
+                raise FileNotFoundError(missing_folder_text(self.cwd))
             if self._cancelled:
                 raise _Cancelled()
             # Bytes in and out: text mode on Windows would turn the prompt's

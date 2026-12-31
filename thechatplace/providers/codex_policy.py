@@ -3,6 +3,7 @@ import os
 from dataclasses import dataclass
 
 from .. import platform_paths
+from ..missing_folder import missing_folder_text
 from .codex_rpc import CodexRpcError, CodexTurnRejected
 
 
@@ -98,5 +99,5 @@ def refuse_missing_folders(folders):
         error.missing_folder = missing
         # Its own text names the folder too: a queued message that sends on
         # its own says str(error), not safe_reason's wording.
-        error.args = (f'{error} Missing folder: {missing}',)
+        error.args = (missing_folder_text(missing),)
         raise error
