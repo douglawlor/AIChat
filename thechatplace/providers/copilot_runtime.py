@@ -1044,7 +1044,9 @@ def _check_folder(cwd: str) -> None:
     if isinstance(cwd, str) and platform_paths.is_specific_folder(cwd) and not os.path.lexists(cwd):
         # Renamed or deleted since the chat was started: say so, not "a drive".
         from ..missing_folder import missing_folder_text
-        raise CopilotChatError(missing_folder_text(cwd))
+        error = CopilotChatError(missing_folder_text(cwd))
+        error.missing_folder = cwd  # a long path is still said (codex_diagnostics.safe_reason)
+        raise error
     if (not isinstance(cwd, str) or not platform_paths.is_specific_folder(cwd)
             or not os.path.isdir(cwd)):
         raise CopilotChatError("Choose a project folder for Copilot to work in, not a whole "

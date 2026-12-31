@@ -49,7 +49,9 @@ def safe_reason(error):
     if _copilot_error(error):
         # Copilot's runtime words every reason it gives to be shown (#370).
         text = str(error)
-        return text if len(text) <= 1000 and not any(ord(c) < 32 for c in text) else ''
+        # A missing folder's message is as long as its path, which may be long.
+        limit = 32768 + 1000 if isinstance(getattr(error, 'missing_folder', None), str) else 1000
+        return text if len(text) <= limit and not any(ord(c) < 32 for c in text) else ''
     if type(error) in (CodexTurnRejected, CodexSteerRefused, CodexConnectionFailure, CodexRequestTimeout, CodexRememberedApprovalError, CodexSignInRefused, CodexReconnectRefused):
         text = type(error).REASONS.get(error.code, '')
         if type(error) is CodexTurnRejected and error.code == 'project_rules':

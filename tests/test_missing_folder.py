@@ -43,6 +43,38 @@ def test_a_copilot_chat_in_a_missing_folder(tmp_path):
     said_right(str(refused.value), folder)
 
 
+def test_a_copilot_chat_whose_long_folder_is_gone_still_names_it(tmp_path):
+    # Copilot's words are said only up to 1000 characters, but a long path
+    # (Windows allows them) must still be said rather than "turn status is
+    # uncertain".
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.copilot_runtime import CopilotChatError, _check_folder
+    folder = tmp_path / ('deep' * 250)
+    with pytest.raises(CopilotChatError) as refused:
+        _check_folder(str(folder))
+    said_right(safe_reason(refused.value), folder)
+
+
+@pytest.mark.parametrize('agent', ['copilot', 'codex'])
+def test_the_missing_folder_is_never_written_to_the_log_bug_reports_include(tmp_path, agent):
+    # Bug reports promise never to hold your folders: said, never logged.
+    from thechatplace import platform_paths
+    from thechatplace.codex_diagnostics import record_failure
+    folder = tmp_path / 'Secret project'
+    if agent == 'copilot':
+        from thechatplace.providers.copilot_runtime import CopilotChatError, _check_folder
+        with pytest.raises(CopilotChatError) as refused:
+            _check_folder(str(folder))
+    else:
+        from thechatplace.providers.codex_policy import refuse_missing_folders
+        from thechatplace.providers.codex_rpc import CodexTurnRejected
+        with pytest.raises(CodexTurnRejected) as refused:
+            refuse_missing_folders((str(folder),))
+    record_failure(refused.value)
+    logged = platform_paths.codex_diagnostic_path().read_text(encoding='utf-8')
+    assert logged and 'Secret project' not in logged and str(tmp_path) not in logged
+
+
 def test_a_new_copilot_chat_in_a_missing_folder_says_what_new_session_does(tmp_path):
     # Not "put it back": the chat never had that folder. New Session's own words.
     from thechatplace.providers.copilot_runtime import CopilotChatError, CopilotChatRuntime
