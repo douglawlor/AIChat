@@ -281,6 +281,9 @@ class CodexChatRuntime:
         sandbox = options.get('sandbox', 'read-only')
         approval = options.get('approval_policy', 'on-request')
         roots = tuple(options.get('extra_roots', ()))
+        # A folder that's gone is said as it is on opening, before the checks
+        # below turn it into "a folder moved" or "couldn't confirm".
+        refuse_missing_folders((source.cwd, *roots))
         try:
             # Every folder the grant names must still be itself: a replaced
             # path must not silently grant a new scope.
@@ -393,9 +396,10 @@ class CodexChatRuntime:
         if not isinstance(record, OwnSession) or record.provider != self.provider_id or record.started is not True:
             raise CodexRpcError('Only owned Codex chats can change permissions')
         roots = record.provider_options.get('extra_roots', ()) if extra_roots is _KEEP else extra_roots
+        # Whatever the new mode: read-only doesn't help a chat whose folder
+        # is gone, as it would be refused on opening too.
         saved_roots = record.provider_options.get('extra_roots', ())
-        refuse_missing_folders(((record.cwd,) if sandbox == 'workspace-write' else ())
-                               + tuple(r for r in roots if r in saved_roots))
+        refuse_missing_folders((record.cwd, *(r for r in roots if r in saved_roots)))
         for root in roots:
             if root in record.provider_options.get('extra_roots', ()) and platform_paths.codex_workspace_root(root) != root:
                 raise CodexRpcError('A saved additional folder moved; remove it before choosing a new grant')

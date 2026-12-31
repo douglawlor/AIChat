@@ -343,6 +343,10 @@ class CodexExecutionConnection(CodexLifecycleConnection):
             proof = self._runtime_threads.get(params.get('threadId'))
         if proof is None or not self.owns_runtime(proof):
             raise CodexRpcError('Codex execution requires a verified owned chat')
+        # Sending or steering in a folder that's gone, read-only chats too:
+        # said, with the folder (missing_folder.py), before Codex is asked.
+        from .codex_policy import refuse_missing_folders
+        refuse_missing_folders((proof.cwd, *proof.policy.extra_roots))
         proof.policy.verify_workspace(proof.cwd)
         if 'expectedTurnId' in params:
             self._verify_steer_route(proof, params)

@@ -77,11 +77,10 @@ class CodexPolicy:
             return False
 
     def verify_workspace(self, cwd):
-        if self.sandbox != 'workspace-write':
-            # Nothing granted to check, but a read-only chat still works in
-            # its folder: a missing one is said, as for one that can write.
-            refuse_missing_folders((cwd, *self.extra_roots))
-        else:
+        # A read-only chat's missing folder is refused on the turn routes
+        # (codex_execution._verify_turn_route), not here: this also guards
+        # listing and ending its background terminals, which must still work.
+        if self.sandbox == 'workspace-write':
             try:
                 if (platform_paths.codex_workspace_root(cwd) == self.workspace_root and
                         all(platform_paths.codex_workspace_root(p) == p for p in self.extra_roots)):

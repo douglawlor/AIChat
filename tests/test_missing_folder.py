@@ -77,19 +77,77 @@ def test_a_codex_chat_is_refused_before_codex_is_asked(tmp_path, sandbox):
     said_right(str(refused.value), folder)
 
 
-def test_a_read_only_codex_send_after_the_folder_goes_names_it(tmp_path, monkeypatch):
+def read_only_chat_whose_folder_went(tmp_path):
+    """A loaded read-only chat, as the window has it open, then its folder gone."""
+    from dataclasses import replace
+    from test_codex_execution import runtime_connection
+    folder = tmp_path / 'project'; folder.mkdir()
+    connection, proof, params = runtime_connection()
+    proof = replace(proof, cwd=str(folder))
+    connection._accept_owned_thread(proof)
+    params.update(cwd=str(folder))
+    folder.rmdir()
+    return connection, proof, params, folder
+
+
+def test_a_read_only_codex_send_after_the_folder_goes_names_it(tmp_path):
     # The chat was open when the folder went: the send is refused, before
     # Codex is asked, as one that can change files is.
-    from types import SimpleNamespace
     from thechatplace.codex_diagnostics import safe_reason
-    from thechatplace.providers.codex_policy import CodexPolicy
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    connection, _, params, folder = read_only_chat_whose_folder_went(tmp_path)
+    connection.request = lambda *args: pytest.fail('A missing folder must fail before Codex is asked')
+    with pytest.raises(CodexTurnRejected) as refused:
+        connection._verify_turn_route(params)
+    said_right(safe_reason(refused.value), folder)
+
+
+def test_a_read_only_chats_background_terminals_can_still_be_ended(tmp_path):
+    # Listing or ending them goes through verify_workspace too, and must not
+    # be refused for a missing folder: they may be running still.
+    _, proof, _, _ = read_only_chat_whose_folder_went(tmp_path)
+    proof.policy.verify_workspace(proof.cwd)
+
+
+def test_making_a_chat_whose_folder_is_gone_read_only_is_refused_plainly(tmp_path):
+    # Read-only doesn't help a chat with no folder, so it's said, not tried.
+    from test_codex_runtime import policy_runtime
+    from thechatplace.codex_diagnostics import safe_reason
     from thechatplace.providers.codex_rpc import CodexTurnRejected
     folder = tmp_path / 'project'; folder.mkdir()
-    proof = SimpleNamespace(cwd=str(folder), policy=CodexPolicy())
-    folder.rmdir()
-    with pytest.raises(CodexTurnRejected) as refused:
-        proof.policy.verify_workspace(proof.cwd)
-    said_right(safe_reason(refused.value), folder)
+    service, connection, record = policy_runtime(folder)
+    try:
+        change = service.prepare_policy(record, 'workspace-write', 'on-request')
+        record = change.record()
+        service.finish_policy(change, True)
+        folder.rmdir()
+        with pytest.raises(CodexTurnRejected) as refused:
+            service.prepare_policy(record, 'read-only', 'on-request')
+        said_right(safe_reason(refused.value), folder.resolve())
+    finally:
+        service.close()
+
+
+@pytest.mark.parametrize('sandbox', ['read-only', 'workspace-write'])
+def test_copying_a_chat_whose_folder_is_gone_names_the_folder(tmp_path, sandbox):
+    # Not "couldn't confirm" or "a folder moved": the same words as opening it.
+    from test_codex_copies import _service
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    folder = tmp_path / 'project'; folder.mkdir()
+    service, connection, record, _ = _service(folder)
+    try:
+        if sandbox == 'workspace-write':
+            change = service.prepare_policy(record, 'workspace-write', 'on-request')
+            record = change.record()
+            service.finish_policy(change, True)
+        folder.rmdir()
+        with pytest.raises(CodexTurnRejected) as refused:
+            service.fork_at(record.to_info(), 'Copy', 'native-turn', own=record)
+        said_right(safe_reason(refused.value), folder.resolve())
+        assert not any(m == 'thread/fork' for m, _ in connection.calls)
+    finally:
+        service.close()
 
 
 def test_a_read_only_codex_chat_whose_folder_is_there_keeps_codexs_own_failure(tmp_path):
