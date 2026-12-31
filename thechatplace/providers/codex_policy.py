@@ -92,9 +92,10 @@ class CodexPolicy:
 
 
 def folder_exists(folder):
-    """Whether anything is at ``folder``: a link counts, even a broken one,
-    as that's a folder changed, not a missing one."""
-    return os.path.lexists(folder)
+    """Whether ``folder`` is there. A link (or junction) whose folder was
+    deleted isn't: it points nowhere. One that now points at another folder
+    is there, and left to the callers' plain refusal of a changed folder."""
+    return os.path.exists(folder)
 
 
 def refuse_missing_folders(folders):

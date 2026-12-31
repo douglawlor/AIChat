@@ -55,6 +55,40 @@ def test_a_copilot_chat_whose_long_folder_is_gone_still_names_it(tmp_path):
     said_right(safe_reason(refused.value), folder)
 
 
+def link_to_a_folder_then_delete_it(tmp_path):
+    """A project that's a junction (Windows) or symlink to a folder, the
+    folder then deleted: the link is left, pointing nowhere."""
+    import os, sys
+    target = tmp_path / 'target'; target.mkdir()
+    link = tmp_path / 'Project'
+    if sys.platform == 'win32':
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link, target_is_directory=True)
+    target.rmdir()
+    assert os.path.lexists(link) and not os.path.exists(link)
+    return link
+
+
+def test_a_link_whose_folder_was_deleted_counts_as_missing(tmp_path):
+    from thechatplace.codex_diagnostics import safe_reason
+    from thechatplace.providers.codex_policy import refuse_missing_folders
+    from thechatplace.providers.codex_rpc import CodexTurnRejected
+    link = link_to_a_folder_then_delete_it(tmp_path)
+    with pytest.raises(CodexTurnRejected) as refused:
+        refuse_missing_folders((str(link),))
+    said_right(safe_reason(refused.value), link)
+
+
+def test_a_copilot_chat_whose_link_points_nowhere_names_it(tmp_path):
+    from thechatplace.providers.copilot_runtime import CopilotChatError, _check_folder
+    link = link_to_a_folder_then_delete_it(tmp_path)
+    with pytest.raises(CopilotChatError) as refused:
+        _check_folder(str(link))
+    said_right(str(refused.value), link)
+
+
 @pytest.mark.parametrize('agent', ['copilot', 'codex'])
 def test_the_missing_folder_is_never_written_to_the_log_bug_reports_include(tmp_path, agent):
     # Bug reports promise never to hold your folders: said, never logged.
@@ -143,9 +177,11 @@ def test_a_read_only_codex_send_after_the_folder_goes_names_it(tmp_path):
     said_right(safe_reason(refused.value), folder)
 
 
-def test_a_read_only_chats_background_terminals_can_still_be_ended(tmp_path):
-    # Listing or ending them goes through verify_workspace too, and must not
-    # be refused for a missing folder: they may be running still.
+def test_the_folder_check_doesnt_stop_a_read_only_chat_ending_its_terminals(tmp_path):
+    # Listing or ending background terminals goes through verify_workspace,
+    # and this change mustn't refuse them for a missing folder: they may be
+    # running still. Only that check is tested here; the rest of their path
+    # (account and route checks) is as it was before.
     _, proof, _, _ = read_only_chat_whose_folder_went(tmp_path)
     proof.policy.verify_workspace(proof.cwd)
 

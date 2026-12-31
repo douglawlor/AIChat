@@ -1041,8 +1041,9 @@ def _check_folder(cwd: str) -> None:
     """Copilot works in one project folder: never a whole drive, a share's
     root, / or a device path (platform_paths.is_specific_folder, as #334
     refuses them for Codex)."""
-    if isinstance(cwd, str) and platform_paths.is_specific_folder(cwd) and not os.path.lexists(cwd):
-        # Renamed or deleted since the chat was started: say so, not "a drive".
+    if isinstance(cwd, str) and platform_paths.is_specific_folder(cwd) and not os.path.exists(cwd):
+        # Renamed or deleted since the chat was started (or a link to it left
+        # pointing nowhere): say so, not "a drive".
         from ..missing_folder import missing_folder_text
         error = CopilotChatError(missing_folder_text(cwd))
         error.missing_folder = cwd  # a long path is still said (codex_diagnostics.safe_reason)
@@ -1590,7 +1591,7 @@ class CopilotChatRuntime:
         Copilot's own. ``mode``: agent or plan mode, switched to before
         anything is sent if Copilot starts the chat in another; unless Copilot
         confirms it, nothing is sent (PLAN_NOT_SET, AGENT_NOT_SET)."""
-        if isinstance(cwd, str) and platform_paths.is_specific_folder(cwd) and not os.path.lexists(cwd):
+        if isinstance(cwd, str) and platform_paths.is_specific_folder(cwd) and not os.path.exists(cwd):
             # A new chat never had the folder, so not _check_folder's "put it
             # back": New Session's own words (dialogs.NewSessionDialog).
             raise CopilotChatError("That folder doesn't exist. Choose an existing folder.")
