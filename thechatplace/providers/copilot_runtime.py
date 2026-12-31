@@ -1588,6 +1588,10 @@ class CopilotChatRuntime:
         Copilot's own. ``mode``: agent or plan mode, switched to before
         anything is sent if Copilot starts the chat in another; unless Copilot
         confirms it, nothing is sent (PLAN_NOT_SET, AGENT_NOT_SET)."""
+        if isinstance(cwd, str) and platform_paths.is_specific_folder(cwd) and not os.path.lexists(cwd):
+            # A new chat never had the folder, so not _check_folder's "put it
+            # back": New Session's own words (dialogs.NewSessionDialog).
+            raise CopilotChatError("That folder doesn't exist. Choose an existing folder.")
         _check_folder(cwd)
         refusal = self._hooks_refusal(cwd)
         if refusal:

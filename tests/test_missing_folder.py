@@ -43,6 +43,15 @@ def test_a_copilot_chat_in_a_missing_folder(tmp_path):
     said_right(str(refused.value), folder)
 
 
+def test_a_new_copilot_chat_in_a_missing_folder_says_what_new_session_does(tmp_path):
+    # Not "put it back": the chat never had that folder. New Session's own words.
+    from thechatplace.providers.copilot_runtime import CopilotChatError, CopilotChatRuntime
+    runtime = CopilotChatRuntime.__new__(CopilotChatRuntime)
+    with pytest.raises(CopilotChatError) as refused:
+        runtime.create(str(tmp_path / 'gone'))
+    assert str(refused.value) == "That folder doesn't exist. Choose an existing folder."
+
+
 def test_copilot_still_refuses_a_whole_drive_as_before():
     from thechatplace.providers.copilot_runtime import CopilotChatError, _check_folder
     with pytest.raises(CopilotChatError, match='not a whole drive'):
